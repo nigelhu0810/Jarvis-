@@ -1,9 +1,11 @@
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class ChatRequest(BaseModel):
+    conversation_id: int = Field(gt=0)
+
     message: Annotated[
         str,
         StringConstraints(
@@ -15,5 +17,6 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    conversation_id:int
     reply: str
     model: str

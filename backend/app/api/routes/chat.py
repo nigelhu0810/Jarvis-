@@ -1,33 +1,59 @@
 import logging 
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import SQLAlchemyError
+
+
 from openai import (
     APIError,
     APIConnectionError,
     APITimeoutError,
     RateLimitError,
 )
-
 from app.config import settings 
+from app.database.connection import get_db
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.agent.orchestrator import handle_message, EmptyModelResponse
+
+from app.services.conversation import ConversationNotFound
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
-
+async def chat(
+    request: ChatRequest,
+    db: AsyncSession = Depends(get_db)
+) -> ChatResponse:
+    
     if not settings.openai_api_key:
         raise HTTPException(status_code=503, detail="OpenAI API key is not configured.")
 
     try:
-        reply = await handle_message(request.message)
+        reply = await handle_message(
+            db=db,
+            user_id=settings.local_user_id,
+            conversation_id=request.conversation_id,
+            message=request.message
+        )
 
         return ChatResponse(
+            conversation_id=request.conversation_id,
             reply=reply,
             model=settings.openai_model
         )
+
+    except ConversationNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+    
+    except SQLAlchemyError:
+        logger.exception("Database operation failed")
+        raise HTTPException(status_code=503, detail="Database operation failed.")
 
     except APITimeoutError:
         logger.warning("LLM request timed out")

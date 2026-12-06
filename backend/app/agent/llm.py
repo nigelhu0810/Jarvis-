@@ -1,12 +1,35 @@
+from typing import Literal, TypedDict
+
 from openai import AsyncOpenAI
+from openai.types.responses import ResponseInputParam
 
 from app.config import settings
 from app.agent.prompts import JARVIS_SYSTEM_PROMPT
 
-async def generate_response(message: str) -> str:
+class ChatTurn(TypedDict):
+    role: Literal["user", "assistant"]
+    content: str
+
+async def generate_response(
+        message: str,
+        history: list[ChatTurn] | None = None
+) -> str:
 
     if not settings.openai_api_key:
         raise RuntimeError("OpenAI API key is not set.")
+
+    input_messages: ResponseInputParam = [
+        {
+            "role": turn["role"],
+            "content": turn["content"]
+        }
+        for turn in (history or [])
+    ]
+
+    input_messages.append( {
+        "role": "user",
+        "content": message
+    })
 
     async with AsyncOpenAI(
         api_key=settings.openai_api_key,
@@ -17,7 +40,7 @@ async def generate_response(message: str) -> str:
         response = await client.responses.create(
             model=settings.openai_model,
             instructions=JARVIS_SYSTEM_PROMPT,
-            input=message,
+            input=input_messages,
             max_output_tokens=1000,
             store=False
         )

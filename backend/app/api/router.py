@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import health, chat
+from app.api.routes import health, chat, conversations
 
 api_router = APIRouter()
 
@@ -13,3 +13,7 @@ api_router.include_router(
     tags=["Chat"]
 )
 
+api_router.include_router(
+    conversations.router,
+    tags=["Conversations"]
+)
