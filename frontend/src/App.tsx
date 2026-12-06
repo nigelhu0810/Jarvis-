@@ -1,39 +1,109 @@
-import './App.css'
-import {getHealth} from './services/api'
-import {useEffect, useState} from 'react'
-import type {HealthResponse} from './services/api'
+import { useEffect, useState } from "react";
+
+import { useChat } from "./hooks/useChat";
+import { getHealth } from "./services/api";
+import type { HealthResponse } from "./services/api";
+
+import ChatWindow from "./components/ChatWindow";
+import ChatInput from "./components/ChatInput";
+import ConversationSidebar from "./components/ConversationSidebar";
+
+import "./App.css";
 
 function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null)
-  const [error, setError] = useState<string | null>(null);
+  const {
+    conversations,
+    activeConversation,
+    busy,
+    error,
+    selectConversation,
+    newConversation,
+    submitMessage,
+  } = useChat();
+
+  const [health, setHealth] =
+    useState<HealthResponse | null>(null);
+
+  const [healthChecked, setHealthChecked] =
+    useState(false);
 
   useEffect(() => {
     getHealth()
       .then(setHealth)
-      .catch((err) => setError(err.message));
+      .catch(() => setHealth(null))
+      .finally(() => setHealthChecked(true));
   }, []);
 
   return (
-    <div>
-      <h1>J.A.R.V.I.S.</h1>
-      <p>System initialized.</p>
+    <div className="app">
+      <ConversationSidebar
+        conversations={conversations}
+        activeId={activeConversation?.id ?? null}
+        disabled={busy !== null}
+        onSelect={selectConversation}
+        onNew={newConversation}
+      />
 
-      <h2>System Status</h2>
+      <main className="main-panel">
+        <header className="chat-header">
+          <h2>
+            {activeConversation?.title ?? "JARVIS"}
+          </h2>
 
-      {error ? (
-        <p>Backend offline: {error}</p>
-      ) : health ? (
-        <div>
-          <p>Service: {health.service}</p>
-          <p>Status: {health.status}</p>
-          <p>Database: {health.database}</p>
-          <p>Version: {health.version}</p>
-        </div>
-      ) : (
-        <p> Connecting to backend...</p>
-      )}
+          <div className="system-status">
+            {!healthChecked ? (
+              <span>Checking system...</span>
+            ) : health ? (
+              <>
+                <span>Backend: {health.status}</span>
+                <span>Database: {health.database}</span>
+              </>
+            ) : (
+              <span>Backend unavailable</span>
+            )}
+          </div>
+        </header>
+
+        {error && (
+          <div className="error-banner">
+            {error}
+          </div>
+        )}
+
+        {activeConversation ? (
+          <>
+            <ChatWindow
+              messages={activeConversation.messages}
+              sending={busy === "sending"}
+            />
+
+            <ChatInput
+              key={activeConversation.id}
+              onSend={submitMessage}
+              disabled={busy !== null}
+            />
+          </>
+        ) : (
+          <div className="empty-chat">
+            <h1>J.A.R.V.I.S.</h1>
+
+            <p>
+              {busy === "loading"
+                ? "Initializing conversations..."
+                : "Create a conversation to get started."}
+            </p>
+
+            <button
+              onClick={newConversation}
+              disabled={busy !== null}
+            >
+              Start conversation
+            </button>
+          </div>
+        )}
+      </main>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
