@@ -1,7 +1,7 @@
 import type { Message } from "../types/chat";
 
 interface Props {
-  message: Message;
+  message: Pick<Message, "role" | "content">;
 }
 
 export default function ChatMessage({ message }: Props) {

@@ -5,6 +5,11 @@ from app.services.conversation import (
     get_recent_messages,
     save_exchange
 )
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+
+from app.agent.llm import stream_response
+from app.database.connection import AsyncSessionLocal
 
 class EmptyModelResponse(Exception):
     pass
@@ -72,4 +77,83 @@ async def handle_message(
 )
     return reply
     
+async def load_chat_history(
+        user_id: int,
+        conversation_id: int
+) -> list[ChatTurn]:
+
+    history: list[ChatTurn] = []
+
+    async with AsyncSessionLocal() as db:
+        async with db.begin():
+
+            await require_conversation(
+                db,
+                conversation_id,
+                user_id
+            )
+
+            previous_messages = await get_recent_messages(
+                db,
+                conversation_id
+            )
+
+            for previous in previous_messages:
+                if previous.role == "user":
+                    history.append({
+                        "role": "user",
+                        "content": previous.content
+                    })
+                elif previous.role == "assistant":
+                    history.append({
+                        "role": "assistant",
+                        "content": previous.content
+                    })
+
+    return history
+
+async def stream_message(
+        user_id: int, 
+        conversation_id: int,
+        message: str,
+        history: list[ChatTurn]
+) -> AsyncGenerator[str, None]:
+
+    reply_parts: list[str] = []
+
+    # 1. Generate and forward each text delta
+    async with aclosing(
+        stream_response(
+            message=message,
+            history=history
+        )
+    ) as stream:
+
+        async for delta in stream:
+            reply_parts.append(delta)
+            yield delta
+
+    # 2. Reconstruct the complete response.
+    reply = "".join(reply_parts)
+
+    if not reply.strip():
+        raise EmptyModelResponse(
+            "The model returned an empty response"
+        )
     
+    # 3. Store the completed exchange
+    async with AsyncSessionLocal() as db:
+        async with db.begin():
+
+            await require_conversation(
+                db=db,
+                conversation_id=conversation_id,
+                user_id=user_id
+            )
+
+            await save_exchange(
+                db=db,
+                conversation_id=conversation_id,
+                user_message=message,
+                assistant_reply=reply
+            )

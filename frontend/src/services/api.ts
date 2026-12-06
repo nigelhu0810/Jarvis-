@@ -2,7 +2,8 @@ import type {
     ChatRequest,
     ChatResponse,
     ConversationSummary,
-    ConversationDetail
+    ConversationDetail,
+    StreamEvent,
 } from '../types/chat';
 
 
@@ -64,4 +65,94 @@ export function sendMessage(request: ChatRequest): Promise<ChatResponse> {
         },
         body: JSON.stringify(request)
     });
+}
+
+export async function streamMessage(
+    request: ChatRequest,
+    onDelta: (text: string) => void,
+    signal?: AbortSignal
+): Promise<void> {
+
+    const response = await fetch("/api/v1/chat/stream", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+        },
+        body: JSON.stringify(request),
+        signal,
+    });
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => null);
+
+        const detail =
+            typeof data?.detail === "string"
+                ? data.detail
+                : `HTTP error: ${response.status}`;
+
+        throw new Error(detail);
+    }
+
+    if (!response.body) {
+        throw new Error("Response stream is unavailable.");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let buffer = "";
+
+    try {
+        while (true) {
+
+            const { value, done } = await reader.read();
+
+            if (done) {
+                break;
+            }
+
+            buffer += decoder.decode(value, {
+                stream: true,
+            });
+
+            let boundary: number;
+
+            while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+
+                const frame = buffer.slice(0, boundary);
+
+                buffer = buffer.slice(boundary + 2);
+
+                if (!frame.startsWith("data: ")) {
+                    continue;
+                }
+
+                const event = JSON.parse(
+                    frame.slice(6)
+                ) as StreamEvent;
+
+                if (event.type === "delta") {
+
+                    onDelta(event.text);
+
+                } else if (event.type === "done") {
+
+                    return;
+
+                } else if (event.type === "error") {
+
+                    throw new Error(event.detail);
+                }
+            }
+        }
+
+        throw new Error(
+            "Stream ended before completion."
+        );
+
+    } finally {
+        await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
+    }
 }

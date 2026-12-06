@@ -19,6 +19,8 @@ function App() {
     selectConversation,
     newConversation,
     submitMessage,
+    cancelMessage,
+    pending,
   } = useChat();
 
   const [health, setHealth] =
@@ -74,9 +76,18 @@ function App() {
           <>
             <ChatWindow
               messages={activeConversation.messages}
+              pending={pending}
               sending={busy === "sending"}
             />
-
+            {busy === "sending" && (
+              <div className="generation-controls">
+                <button 
+                  className="stop-button"
+                  onClick={cancelMessage}>
+                  Stop generation
+                </button>
+              </div>
+            )}
             <ChatInput
               key={activeConversation.id}
               onSend={submitMessage}

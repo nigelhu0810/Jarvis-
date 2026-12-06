@@ -25,3 +25,15 @@ export interface ChatResponse {
     reply: string;
     model: string;
 }
+
+export type StreamEvent = 
+    | { type: "delta"; text: string }
+    | { type: "done"; conversation_id: number }
+    | { type: "error"; detail: string }
+
+
+export interface PendingExchange {
+    user: string;
+    reply: string;
+}
+

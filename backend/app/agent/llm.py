@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator
 from typing import Literal, TypedDict
 
 from openai import AsyncOpenAI
@@ -45,3 +46,59 @@ async def generate_response(
             store=False
         )
         return response.output_text
+
+async def stream_response(
+        message: str,
+        history: list[ChatTurn] | None = None
+) -> AsyncGenerator[str, None]:
+    if not settings.openai_api_key:
+        raise RuntimeError("OpenAI API key is not set.")
+
+    input_messages: ResponseInputParam = [
+        {
+            "role": turn["role"],
+            "content": turn["content"]
+        }
+        for turn in (history or [])
+    ]
+
+    input_messages.append({
+        "role": "user",
+        "content": message
+    })
+
+    async with AsyncOpenAI(
+        api_key=settings.openai_api_key,
+        timeout=30.0,
+        max_retries=1
+    ) as client:
+        stream = await client.responses.create(
+            model=settings.openai_model,
+            instructions=JARVIS_SYSTEM_PROMPT,
+            input=input_messages,
+            max_output_tokens=1000,
+            store=False,
+            stream=True
+        )
+
+        try:
+            async for event in stream:
+
+                if event.type == "response.output_text.delta":
+                    yield event.delta
+
+                elif event.type == "response.completed":
+                    return
+
+                elif event.type in (
+                    "response.failed"
+                    "response.incomplete",
+                    "error"
+                ):
+                    raise RuntimeError(f"Model stream ended: {event}")
+
+            raise RuntimeError("Model stream ended unexpectedly.")
+
+        finally:
+            await stream.aclose()
+       

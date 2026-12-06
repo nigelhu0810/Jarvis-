@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   getConversations,
   getConversation,
   createConversation,
-  sendMessage,
+  streamMessage,
 } from "../services/api";
 
 import type {
   ConversationSummary,
   ConversationDetail,
+  PendingExchange,
 } from "../types/chat";
 
 type BusyState = "loading" | "creating" | "sending" | null;
@@ -32,6 +33,10 @@ export function useChat() {
 
   const [error, setError] =
     useState<string | null>(null);
+
+  const [pending, setPending] = useState<PendingExchange | null>(null);
+
+  const controllerRef = useRef<AbortController | null>(null);
 
   // 1. Load saved conversations when the app opens.
   useEffect(() => {
@@ -118,48 +123,109 @@ export function useChat() {
   // 4. Send a message to JARVIS.
   async function submitMessage(
     content: string
-  ): Promise<boolean> {
-    if (busy || !activeConversation || !content.trim()) {
-      return false;
+): Promise<boolean> {
+
+    const message = content.trim();
+
+    if (
+        busy ||
+        controllerRef.current ||
+        !activeConversation ||
+        !message
+    ) {
+        return false;
     }
 
     const id = activeConversation.id;
 
+    const controller = new AbortController();
+
+    controllerRef.current = controller;
+
     setBusy("sending");
     setError(null);
 
+    setPending({
+        user: message,
+        reply: "",
+    });
+
+    let completed = false;
+
     try {
-      await sendMessage({
-        conversation_id: id,
-        message: content.trim(),
-      });
+        await streamMessage(
+            {
+                conversation_id: id,
+                message,
+            },
 
-      // Fetch the authoritative saved messages.
-      try {
-        const updated = await getConversation(id);
-        setActiveConversation(updated);
-      } catch (err) {
-        setError(
-          `Message saved, but history could not refresh: ${errorMessage(err)}`
+            (delta) => {
+                setPending((previous) => {
+                    if (!previous) return previous;
+
+                    return {
+                        ...previous,
+                        reply: previous.reply + delta,
+                    };
+                });
+            },
+
+            controller.signal
         );
-      }
 
-      return true;
+        completed = true;
+
     } catch (err) {
-      setError(errorMessage(err));
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }
 
-  return {
+        if (controller.signal.aborted) {
+
+            setError(
+                "Generation stopped. Check saved history before retrying."
+            );
+
+        } else {
+
+            setError(errorMessage(err));
+        }
+
+    } finally {
+
+        // Reload authoritative database history.
+        try {
+            const updated = await getConversation(id);
+
+            setActiveConversation(updated);
+
+        } catch (err) {
+
+            setError(
+                completed
+                    ? "Message saved, but history could not refresh."
+                    : `Could not verify saved history: ${errorMessage(err)}`
+            );
+        }
+
+        setPending(null);
+        controllerRef.current = null;
+        setBusy(null);
+    }
+
+    return completed;
+}
+
+function cancelMessage() {
+    controllerRef.current?.abort();
+}
+
+return {
     conversations,
     activeConversation,
     busy,
     error,
-    selectConversation,
+    pending,
     newConversation,
     submitMessage,
-  };
+    cancelMessage,
+    selectConversation,
+}
 }
