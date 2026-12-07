@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-6-luna"
     local_user_id: int = 2
+    openai_transcript_model: str = "gpt-transcribe"
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 
 import { useChat } from "./hooks/useChat";
+import { useVoice } from "./hooks/useVoice";
 import { getHealth } from "./services/api";
 import type { HealthResponse } from "./services/api";
 
 import ChatWindow from "./components/ChatWindow";
 import ChatInput from "./components/ChatInput";
 import ConversationSidebar from "./components/ConversationSidebar";
+
 
 import "./App.css";
 
@@ -22,6 +24,10 @@ function App() {
     cancelMessage,
     pending,
   } = useChat();
+  
+  const voice = useVoice(submitMessage);
+
+  const voiceBusy = voice.status !== "idle";
 
   const [health, setHealth] =
     useState<HealthResponse | null>(null);
@@ -41,7 +47,7 @@ function App() {
       <ConversationSidebar
         conversations={conversations}
         activeId={activeConversation?.id ?? null}
-        disabled={busy !== null}
+        disabled={busy !== null || voiceBusy}
         onSelect={selectConversation}
         onNew={newConversation}
       />
@@ -72,6 +78,12 @@ function App() {
           </div>
         )}
 
+        {voice.error && (
+          <div className="error-banner">
+            {voice.error}
+          </div>
+        )}
+
         {activeConversation ? (
           <>
             <ChatWindow
@@ -88,10 +100,49 @@ function App() {
                 </button>
               </div>
             )}
+            <div className="voice-controls">
+
+              <span className="voice-status">
+                {voice.status === "idle" && "Voice ready"}
+                {voice.status === "requesting" && "Requesting microphone..."}
+                {voice.status === "recording" && "Listening..."}
+                {voice.status === "transcribing" && "Transcribing..."}
+                {voice.status === "generating" && "Thinking..."}
+                {voice.status === "speaking" && "Speaking..."}
+              </span>
+
+              {voice.status === "recording" ? (
+
+                <button
+                  className = "voice-button recording"
+                  onClick={voice.stopRecording}
+                  >
+                    Stop recording
+                  </button>
+                
+              ) : voice.status === "speaking" ? (
+                <button
+                  className="voice-button"
+                  onClick={voice.stopSpeaking}
+                >
+                  Stop speaking
+                </button>
+              ) : (
+                <button
+                  className="voice-button"
+                  onClick={voice.startRecording}
+                  disabled={busy !== null || voiceBusy}
+                >
+                  Start recording
+                </button>
+              )}
+
+            </div>
+
             <ChatInput
               key={activeConversation.id}
               onSend={submitMessage}
-              disabled={busy !== null}
+              disabled={busy !== null || voiceBusy}
             />
           </>
         ) : (

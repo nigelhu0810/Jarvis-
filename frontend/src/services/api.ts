@@ -156,3 +156,37 @@ export async function streamMessage(
         reader.releaseLock();
     }
 }
+
+export interface TranscriptionResponse {
+    transcript: string;
+}
+
+export function transcribeAudio(
+    audio: Blob
+): Promise<TranscriptionResponse> {
+    
+    const formData = new FormData();
+
+    const mimeType = audio.type.toLowerCase();
+
+    let extension: string;
+
+    if(mimeType.includes("mp4")) {
+        extension = "mp4";
+    } else if (mimeType.includes("webm")) {
+        extension = "webm";
+    } else if (mimeType.includes("ogg")) {
+        extension = "ogg";
+    } else if (mimeType.includes("wav")) {
+        extension = "wav";
+    } else {
+        throw new Error("Unsupported audio format");
+    }
+
+    formData.append("file", audio, `recording.${extension}`);
+
+    return apiRequest<TranscriptionResponse>('/voice/transcribe', {
+        method: 'POST',
+        body: formData
+    });
+}

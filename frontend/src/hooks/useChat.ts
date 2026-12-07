@@ -122,7 +122,8 @@ export function useChat() {
 
   // 4. Send a message to JARVIS.
   async function submitMessage(
-    content: string
+    content: string,
+    onReply?: (reply: string) => void
 ): Promise<boolean> {
 
     const message = content.trim();
@@ -151,6 +152,7 @@ export function useChat() {
     });
 
     let completed = false;
+    let generatedReply = "";
 
     try {
         await streamMessage(
@@ -160,6 +162,8 @@ export function useChat() {
             },
 
             (delta) => {
+                generatedReply += delta;
+
                 setPending((previous) => {
                     if (!previous) return previous;
 
@@ -210,6 +214,9 @@ export function useChat() {
         setBusy(null);
     }
 
+    if (completed) {
+        onReply?.(generatedReply);
+    }
     return completed;
 }
 
