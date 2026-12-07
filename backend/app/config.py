@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-6-luna"
     local_user_id: int = 2
     openai_transcript_model: str = "gpt-transcribe"
+    vault_path: Path = Path("vault")
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
