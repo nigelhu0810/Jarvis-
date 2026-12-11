@@ -1,3 +1,6 @@
+import logging
+import json
+
 from app.agent.llm import generate_response, ChatTurn
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.conversation import (
@@ -10,6 +13,11 @@ from contextlib import aclosing
 
 from app.agent.llm import stream_response
 from app.database.connection import AsyncSessionLocal
+from app.memory.retrieval import build_knowledge_context
+
+from openai import APIError
+from sqlalchemy.exc import SQLAlchemyError
+
 
 class EmptyModelResponse(Exception):
     pass
@@ -49,10 +57,13 @@ async def handle_message(
                     "content": previous.content
                 })
 
+    knowledge_context = await build_knowledge_context(user_id, query=message)
+
     #2 Generate the response
     reply = await generate_response(
         message=message,
-        history=history
+        history=history,
+        knowledge_context=knowledge_context
     )
 
     if not reply or not reply.strip():
@@ -121,11 +132,16 @@ async def stream_message(
 
     reply_parts: list[str] = []
 
+    knowledge_context = await get_knowledge_context(
+    user_id=user_id,
+    message=message
+    )
     # 1. Generate and forward each text delta
     async with aclosing(
         stream_response(
             message=message,
-            history=history
+            history=history,
+            knowledge_context=knowledge_context
         )
     ) as stream:
 
@@ -157,3 +173,21 @@ async def stream_message(
                 user_message=message,
                 assistant_reply=reply
             )
+logger = logging.getLogger(__name__)
+
+async def get_knowledge_context(
+    user_id: int,
+    message: str
+) -> str:
+    try:
+
+        return await build_knowledge_context(user_id, query=message)
+
+    except (APIError, SQLAlchemyError) as exc:
+
+        logger.warning("Knowledge context retrieval failed: %s", type(exc).__name__)
+
+        return json.dumps({
+            "status": "unavailable",
+            "notes": []
+        })
