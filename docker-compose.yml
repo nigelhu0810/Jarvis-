@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17
+    image: pgvector/pgvector:pg17-trixie
     container_name: jarvis-db
 
     restart: unless-stopped

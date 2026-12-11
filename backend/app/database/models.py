@@ -1,4 +1,6 @@
 from datetime import datetime
+from sqlalchemy import UniqueConstraint
+from pgvector.sqlalchemy import VECTOR
 
 from sqlalchemy import (
     Integer,
@@ -42,3 +44,103 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "path",
+            name="uq_documents_user_path"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        Identity(),
+        primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True
+    )
+
+    path: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    title: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    content_hash: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id",
+            "chunk_index",
+            name="uq_document_chunks_index"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        Identity(),
+        primary_key=True
+    )
+
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "documents.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False
+    )
+
+    chunk_index: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    content: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    embedding_model: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    embedding: Mapped[list[float]] = mapped_column(
+        VECTOR(1536),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )

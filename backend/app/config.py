@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     local_user_id: int = 2
     openai_transcript_model: str = "gpt-transcribe"
     vault_path: Path = Path("vault")
+    openai_embedding_model: str = "text-embedding-3-small"
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
