@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     openai_transcript_model: str = "gpt-transcribe"
     vault_path: Path = Path("vault")
     openai_embedding_model: str = "text-embedding-3-small"
+    personal_memory_enabled: bool = False
+    memory_extraction_model: str = "gpt-6-luna"
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",

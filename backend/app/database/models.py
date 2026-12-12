@@ -144,3 +144,63 @@ class DocumentChunk(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+
+class Memory(Base):
+    __tablename__ = "memories"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "key",
+            name="uq_memories_user_key"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        Identity(),
+        primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True
+    )
+
+    key: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    category: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False
+    )
+
+    content: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    embedding_model: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    embedding: Mapped[list[float]] = mapped_column(
+        VECTOR(1536),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )

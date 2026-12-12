@@ -14,6 +14,8 @@ from contextlib import aclosing
 from app.agent.llm import stream_response
 from app.database.connection import AsyncSessionLocal
 from app.memory.retrieval import build_knowledge_context
+from app.config import settings
+from app.memory.learned import learn_from_message
 
 from openai import APIError
 from sqlalchemy.exc import SQLAlchemyError
@@ -86,6 +88,11 @@ async def handle_message(
             user_message=message,
             assistant_reply=reply
 )
+        await update_personal_memory(
+            user_id=user_id,
+            message=message
+        )
+
     return reply
     
 async def load_chat_history(
@@ -173,6 +180,11 @@ async def stream_message(
                 user_message=message,
                 assistant_reply=reply
             )
+
+            await update_personal_memory(
+                user_id=user_id,
+                message=message
+            )
 logger = logging.getLogger(__name__)
 
 async def get_knowledge_context(
@@ -191,3 +203,30 @@ async def get_knowledge_context(
             "status": "unavailable",
             "notes": []
         })
+
+async def update_personal_memory(
+    user_id: int,
+    message: str
+) -> None:
+
+    if not settings.personal_memory_enabled:
+        return
+
+    try:
+
+        saved = await learn_from_message(
+            user_id=user_id,
+            message=message
+        )
+
+        logger.info(
+            "Personal memories saved or updated: %d",
+            saved
+        )
+
+    except Exception as exc:
+
+        logger.warning(
+            "Personal memory update failed: %s",
+            type(exc).__name__
+        )

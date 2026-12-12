@@ -12,6 +12,7 @@ from app.database.models import Document, DocumentChunk
 
 from app.memory.embeddings import embed_text
 from app.memory.chunking import count_tokens, chunk_text
+from app.memory.learned import retrieve_personal_memories
 
 
 SEARCH_CANDIDATES = 10
@@ -249,7 +250,8 @@ def merge_rankings(
 
 async def retrieve_knowledge(
     user_id: int,
-    query: str
+    query: str,
+    query_embedding: list[float] | None = None,
 ) -> list[RetrievedChunk]:
 
     query = query.strip()
@@ -266,9 +268,10 @@ async def retrieve_knowledge(
     search_query = search_chunks[0]
 
     # Generate the embedding before opening a DB session.
-    query_embedding = await embed_text(
-        search_query
-    )
+    if query_embedding is None:
+        query_embedding = await embed_text(
+            search_query
+        )
 
     async with AsyncSessionLocal() as db:
 
@@ -329,10 +332,47 @@ async def build_knowledge_context(
     user_id: int, 
     query: str
 ) -> str:
+    query_chunks = chunk_text(query)
+
+    if not query_chunks:
+        return format_context([])
+
+    query_embedding = await embed_text(query_chunks[0])
 
     chunks = await retrieve_knowledge(
         user_id=user_id,
-        query=query
+        query=query,
+        query_embedding=query_embedding
     )
 
-    return format_context(chunks)
+    context = json.loads(format_context(chunks))
+
+    context["personal_memories"] = []
+
+    if settings.personal_memory_enabled:
+
+        memories = await retrieve_personal_memories(
+            user_id=user_id,
+            query_embedding=query_embedding
+        )
+
+        for memory in memories:
+
+            candidate = (
+                context["personal_memories"] + [memory]
+            )
+
+            if count_tokens(
+                json.dumps(
+                    candidate,
+                    ensure_ascii=False
+                )
+            ) > 800:
+                continue
+
+            context["personal_memories"].append(memory)
+
+    return json.dumps(
+        context,
+        ensure_ascii=False
+    )
