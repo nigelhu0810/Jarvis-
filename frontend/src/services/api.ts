@@ -6,6 +6,12 @@ import type {
     StreamEvent,
 } from '../types/chat';
 
+import type {
+    PersonalMemory,
+    MemoryUpdate,
+    MemoryDeleteResponse
+} from '../types/memory';
+
 
 export interface HealthResponse{
     service: string;
@@ -188,5 +194,31 @@ export function transcribeAudio(
     return apiRequest<TranscriptionResponse>('/voice/transcribe', {
         method: 'POST',
         body: formData
+    });
+}
+
+export function getMemories(): Promise<PersonalMemory[]> {
+    return apiRequest<PersonalMemory[]>('/memories'
+    );
+}
+
+export function updateMemory(
+    id: number,
+    payload: MemoryUpdate
+): Promise<PersonalMemory> {
+    return apiRequest<PersonalMemory>(`/memories/${id}`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload),
+    });
+}
+
+export function deleteMemory(
+    id: number
+): Promise<MemoryDeleteResponse> {
+    return apiRequest<MemoryDeleteResponse>(`/memories/${id}`, {
+        method: 'DELETE'
     });
 }

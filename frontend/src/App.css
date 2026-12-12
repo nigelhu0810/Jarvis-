@@ -314,3 +314,123 @@
         box-shadow: 0 0 0 8px rgba(200, 80, 100, 0);
     }
 }
+
+.memory-screen {
+    min-height: 100vh;
+    padding: 32px;
+    background: #090f19;
+    color: #dce8f4;
+}
+
+.memory-panel {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.memory-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.memory-panel-header h2 {
+    color: #b9e6ff;
+    margin-bottom: 8px;
+}
+
+.memory-panel-header p {
+    color: #7896ad;
+}
+
+.memory-toolbar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.memory-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.memory-card {
+    padding: 20px;
+    background: #102133;
+    border: 1px solid #25465d;
+    border-radius: 12px;
+}
+
+.memory-card-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.memory-category {
+    color: #82c9ed;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.memory-key {
+    color: #7896ad;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.memory-card p {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.memory-card small {
+    color: #7896ad;
+    font-size: 11px;
+}
+
+.memory-card textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 100px;
+    padding: 12px;
+    background: #0b1725;
+    color: #dce8f4;
+    border: 1px solid #315873;
+    border-radius: 8px;
+    resize: vertical;
+}
+
+.memory-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.memory-panel button,
+.memory-panel select,
+.memory-nav-button {
+    padding: 8px 14px;
+    background: #17354e;
+    color: #b9e6ff;
+    border: 1px solid #315873;
+    border-radius: 8px;
+}
+
+.memory-panel button:disabled,
+.memory-nav-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.memory-panel .delete-memory {
+    color: #ffaaaa;
+    border-color: #80434b;
+    background: #381f27;
+}

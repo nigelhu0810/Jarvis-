@@ -200,14 +200,16 @@ async def prune_missing_documents(
 
 async def index_vault(
     force: bool = False,
-    prune: bool = False
+    prune: bool = False,
+    documents: list[VaultDocument] | None = None
 ) -> None:
 
     user_id = settings.local_user_id
 
-    documents = await asyncio.to_thread(
-        load_documents
-    )
+    if documents is None:
+        documents = await asyncio.to_thread(
+            load_documents
+        )
 
     existing = await get_index_state(user_id)
 

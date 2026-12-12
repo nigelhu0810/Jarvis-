@@ -4,10 +4,12 @@ import { useChat } from "./hooks/useChat";
 import { useVoice } from "./hooks/useVoice";
 import { getHealth } from "./services/api";
 import type { HealthResponse } from "./services/api";
+import { MemoryPanel } from "./components/MemoryPanel";
 
 import ChatWindow from "./components/ChatWindow";
 import ChatInput from "./components/ChatInput";
 import ConversationSidebar from "./components/ConversationSidebar";
+
 
 
 import "./App.css";
@@ -35,12 +37,23 @@ function App() {
   const [healthChecked, setHealthChecked] =
     useState(false);
 
+  const [showMemories, setShowMemories] = useState(false);
+
   useEffect(() => {
     getHealth()
       .then(setHealth)
       .catch(() => setHealth(null))
       .finally(() => setHealthChecked(true));
   }, []);
+  if (showMemories) {
+    return (
+        <main className="memory-screen">
+            <MemoryPanel
+                onClose={() => setShowMemories(false)}
+            />
+        </main>
+    );
+  }
 
   return (
     <div className="app">
@@ -57,7 +70,13 @@ function App() {
           <h2>
             {activeConversation?.title ?? "JARVIS"}
           </h2>
-
+          <button
+              className="memory-nav-button"
+              disabled={busy !== null || voiceBusy}
+              onClick={() => setShowMemories(true)}
+          >
+              Personal Memory
+          </button>
           <div className="system-status">
             {!healthChecked ? (
               <span>Checking system...</span>
