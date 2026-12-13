@@ -10,6 +10,8 @@ import ChatWindow from "./components/ChatWindow";
 import ChatInput from "./components/ChatInput";
 import ConversationSidebar from "./components/ConversationSidebar";
 
+import { LiveVoicePanel } from "./components/LiveVoicePanel";
+
 
 
 import "./App.css";
@@ -25,8 +27,11 @@ function App() {
     submitMessage,
     cancelMessage,
     pending,
+    renameConversation,
+    deleteConversation,
   } = useChat();
   
+
   const voice = useVoice(submitMessage);
 
   const voiceBusy = voice.status !== "idle";
@@ -39,12 +44,38 @@ function App() {
 
   const [showMemories, setShowMemories] = useState(false);
 
+  const [showLiveVoice, setShowLiveVoice] = useState(false);
+
   useEffect(() => {
     getHealth()
       .then(setHealth)
       .catch(() => setHealth(null))
       .finally(() => setHealthChecked(true));
   }, []);
+
+  function handleNewConversation() {
+
+    const title = window.prompt(
+        "Enter a conversation name:",
+        "New conversation"
+    );
+
+    if (title === null) return;
+
+    void newConversation(
+        title.trim() || "New conversation"
+    );
+}
+  if (showLiveVoice) {
+    return (
+      <main className="live-screen">
+
+        <LiveVoicePanel
+          onClose={() => setShowLiveVoice(false)}
+        />
+      </main>
+    );
+  }
   if (showMemories) {
     return (
         <main className="memory-screen">
@@ -62,7 +93,9 @@ function App() {
         activeId={activeConversation?.id ?? null}
         disabled={busy !== null || voiceBusy}
         onSelect={selectConversation}
-        onNew={newConversation}
+        onNew={handleNewConversation}
+        onRename={renameConversation}
+        onDelete={deleteConversation}
       />
 
       <main className="main-panel">
@@ -76,6 +109,14 @@ function App() {
               onClick={() => setShowMemories(true)}
           >
               Personal Memory
+          </button>
+
+          <button
+            className="memory-nav-button"
+            disabled={busy !== null || voiceBusy}
+            onClick={() => setShowLiveVoice(true)}
+          >
+            Live Voice
           </button>
           <div className="system-status">
             {!healthChecked ? (
@@ -175,8 +216,8 @@ function App() {
             </p>
 
             <button
-              onClick={newConversation}
-              disabled={busy !== null}
+              onClick={handleNewConversation}
+              disabled={busy !== null || voiceBusy}
             >
               Start conversation
             </button>

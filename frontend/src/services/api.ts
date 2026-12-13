@@ -4,6 +4,8 @@ import type {
     ConversationSummary,
     ConversationDetail,
     StreamEvent,
+    ConversationRename,
+    ConversationDeleteResponse
 } from '../types/chat';
 
 import type {
@@ -11,6 +13,10 @@ import type {
     MemoryUpdate,
     MemoryDeleteResponse
 } from '../types/memory';
+
+import type {
+    LiveSessionResponse,
+} from '../types/live';
 
 
 export interface HealthResponse{
@@ -221,4 +227,52 @@ export function deleteMemory(
     return apiRequest<MemoryDeleteResponse>(`/memories/${id}`, {
         method: 'DELETE'
     });
+}
+
+export function renameConversation(
+    id: number,
+    payload: ConversationRename
+): Promise<ConversationSummary> {
+
+    return apiRequest<ConversationSummary>(
+        `/conversations/${id}`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        }
+    );
+}
+
+
+export function deleteConversation(
+    id: number
+): Promise<ConversationDeleteResponse> {
+
+    return apiRequest<ConversationDeleteResponse>(
+        `/conversations/${id}`,
+        {
+            method: "DELETE"
+        }
+    );
+}
+
+export function createLiveSession(
+    sdp: string,
+    signal?: AbortSignal
+): Promise<LiveSessionResponse> {
+
+    return apiRequest<LiveSessionResponse>(
+        "/voice/live/session",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ sdp }),
+            signal
+        }
+    );
 }

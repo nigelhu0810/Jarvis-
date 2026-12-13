@@ -434,3 +434,235 @@
     border-color: #80434b;
     background: #381f27;
 }
+
+.conversation-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px;
+    margin-bottom: 4px;
+    min-width: 0;
+}
+
+.conversation-row:hover {
+    background: #102133;
+}
+
+.conversation-row.active {
+    background: #17354e;
+    border-color: #315873;
+}
+
+.conversation-select {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: #dce8f4;
+    padding: 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.conversation-actions {
+    display: flex;
+    gap: 2px;
+}
+
+.conversation-action {
+    background: transparent;
+    border: none;
+    color: #8ba8bf;
+    padding: 6px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.conversation-action:hover {
+    background: #25465d;
+    color: #b9e6ff;
+}
+
+.conversation-action.delete:hover {
+    background: #48232b;
+    color: #ffaaaa;
+}
+
+.conversation-action:disabled,
+.conversation-select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.live-screen {
+    min-height: 100vh;
+    background: #060d16;
+    color: #c1ebff;
+    padding: 32px;
+    box-sizing: border-box;
+}
+
+.live-panel {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.live-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.live-header h1 {
+    letter-spacing: 6px;
+    color: #b9e6ff;
+}
+
+.live-header p {
+    color: #7896ad;
+}
+
+.live-core-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 70vh;
+    gap: 20px;
+}
+
+.live-orb {
+    position: relative;
+    width: min(320px, 75vw);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+}
+
+.orb-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid #315873;
+    transition: border-color 0.4s;
+}
+
+.orb-ring.outer {
+    inset: 0;
+    border-style: dashed;
+}
+
+.orb-ring.middle {
+    inset: 22px;
+    border-width: 3px;
+    border-top-color: #8de4ff;
+    border-bottom-color: #8de4ff;
+}
+
+.orb-ring.inner {
+    inset: 45px;
+    border-color: #4da9d1;
+}
+
+.orb-center {
+    position: absolute;
+    inset: 70px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(
+        circle,
+        #163c58,
+        #091b2b
+    );
+    border: 1px solid #4da9d1;
+    box-shadow: 0 0 30px #38bdf822;
+    color: #b9e6ff;
+    letter-spacing: 3px;
+    font-size: 12px;
+}
+
+.live-orb.connected {
+    box-shadow:
+        0 0 75px #38bdf833,
+        inset 0 0 40px #38bdf819;
+    animation: orb-float 4s ease-in-out infinite;
+}
+
+.live-orb.connected .orb-ring.outer {
+    animation: orb-rotate 24s linear infinite;
+}
+
+.live-orb.connected .orb-ring.middle {
+    animation: orb-rotate 9s linear infinite;
+}
+
+.live-orb.connected .orb-ring.inner {
+    animation: orb-rotate 15s linear infinite reverse;
+}
+
+.live-orb.connecting .orb-ring.middle {
+    border-top-color: #f4c46c;
+    animation: orb-rotate 3s linear infinite;
+}
+
+.live-status {
+    color: #8ec8ed;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    font-size: 13px;
+}
+
+.live-session-id,
+.live-disclaimer,
+.live-notice {
+    color: #7896ad;
+    font-size: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.live-panel button {
+    padding: 12px 24px;
+    border: 1px solid #315873;
+    border-radius: 20px;
+    background: #17354e;
+    color: #b9e6ff;
+    cursor: pointer;
+}
+
+.live-panel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@keyframes orb-rotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes orb-float {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-orb.connected,
+    .live-orb .orb-ring {
+        animation: none !important;
+    }
+}

@@ -5,6 +5,8 @@ import {
   getConversation,
   createConversation,
   streamMessage,
+  renameConversation as renameConversationRequest,
+  deleteConversation as deleteConversationRequest,
 } from "../services/api";
 
 import type {
@@ -13,7 +15,7 @@ import type {
   PendingExchange,
 } from "../types/chat";
 
-type BusyState = "loading" | "creating" | "sending" | null;
+type BusyState = "loading" | "creating" | "sending" | "renaming" | "deleting" | null;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error
@@ -94,7 +96,7 @@ export function useChat() {
   }
 
   // 3. Create a new conversation.
-  async function newConversation() {
+  async function newConversation(title: string = "New conversation") {
     if (busy) return;
 
     setBusy("creating");
@@ -102,7 +104,7 @@ export function useChat() {
 
     try {
       const conversation =
-        await createConversation("New conversation");
+        await createConversation(title);
 
       setConversations((previous) => [
         conversation,
@@ -224,6 +226,101 @@ function cancelMessage() {
     controllerRef.current?.abort();
 }
 
+async function renameConversation(
+    id: number,
+    title: string
+): Promise<void> {
+
+    if (busy !== null) return;
+
+    title = title.trim();
+
+    if (!title || title.length > 255) {
+
+        setError(
+            "Conversation title must contain 1–255 characters."
+        );
+
+        return;
+    }
+
+    setBusy("renaming");
+    setError(null);
+
+    try {
+
+        const updated =
+            await renameConversationRequest(
+                id,
+                { title }
+            );
+
+        setConversations(previous =>
+            previous.map(conversation =>
+                conversation.id === id
+                    ? updated
+                    : conversation
+            )
+        );
+
+        setActiveConversation(previous => {
+
+            if (!previous || previous.id !== id) {
+                return previous;
+            }
+
+            return {
+                ...previous,
+                title: updated.title
+            };
+        });
+
+    } catch (err) {
+
+        setError(errorMessage(err));
+
+    } finally {
+
+        setBusy(null);
+    }
+}
+
+async function deleteConversation(
+    id: number
+): Promise<void> {
+
+    if (busy !== null) return;
+
+    setBusy("deleting");
+    setError(null);
+
+    try {
+
+        await deleteConversationRequest(id);
+
+        setConversations(previous =>
+            previous.filter(
+                conversation =>
+                    conversation.id !== id
+            )
+        );
+
+        setActiveConversation(previous =>
+            previous?.id === id
+                ? null
+                : previous
+        );
+
+    } catch (err) {
+
+        setError(errorMessage(err));
+
+    } finally {
+
+        setBusy(null);
+    }
+}
+
 return {
     conversations,
     activeConversation,
@@ -234,5 +331,7 @@ return {
     submitMessage,
     cancelMessage,
     selectConversation,
+    renameConversation,
+    deleteConversation,
 }
 }

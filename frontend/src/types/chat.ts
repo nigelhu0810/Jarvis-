@@ -37,3 +37,10 @@ export interface PendingExchange {
     reply: string;
 }
 
+export interface ConversationRename {
+    title: string;
+}
+
+export interface ConversationDeleteResponse {
+    deleted: boolean;
+}

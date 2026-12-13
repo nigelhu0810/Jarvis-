@@ -31,3 +31,19 @@ class MessageResponse(BaseModel):
 class ConversationDetail(ConversationSummary):
     messages: list[MessageResponse]
 
+
+class ConversationRename (BaseModel):
+
+    title: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=255
+        )
+    ]
+
+class ConversationDeleteResponse(BaseModel):
+
+    deleted:bool
+
