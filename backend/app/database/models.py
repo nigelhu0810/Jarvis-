@@ -10,6 +10,8 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     func,
+    Boolean,
+    JSON
 )
 
 from sqlalchemy.orm import (
@@ -203,4 +205,42 @@ class Memory(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now()
+    )
+
+class LiveArchive(Base):
+
+    __tablename__ = "live_archives"
+
+    session_id: Mapped[str] = mapped_column(
+        String(255),
+        primary_key=True
+    )
+
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "conversations.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False,
+        index=True
+    )
+
+    fragments: Mapped[list[dict]] = mapped_column(
+        JSON,
+        nullable=False
+    )
+
+    closure_confirmed: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False
+    )
+
+    message_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
     )

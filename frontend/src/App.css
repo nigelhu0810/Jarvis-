@@ -666,3 +666,71 @@
         animation: none !important;
     }
 }
+.live-reasoning {
+    color: #e6c378;
+    font-size: 13px;
+    letter-spacing: 1px;
+    animation: reasoning-pulse 1.5s infinite;
+}
+
+.live-transcripts {
+    width: 100%;
+    max-width: 750px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.live-transcript-card {
+    min-width: 0;
+    background: #102133;
+    border: 1px solid #25465d;
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.live-transcript-card h3 {
+    color: #82c9ed;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.live-transcript-card p {
+    color: #dce8f4;
+    font-size: 14px;
+    line-height: 1.6;
+    max-height: 220px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.live-memory-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #7896ad;
+    font-size: 13px;
+}
+
+@keyframes reasoning-pulse {
+    0%, 100% {
+        opacity: 0.6;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 650px) {
+    .live-transcripts {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-reasoning {
+        animation: none;
+    }
+}

@@ -16,6 +16,10 @@ import type {
 
 import type {
     LiveSessionResponse,
+    LiveDelegationRequest,
+    LiveDelegationResponse,
+    LiveArchiveRequest,
+    LiveArchiveResponse
 } from '../types/live';
 
 
@@ -273,6 +277,41 @@ export function createLiveSession(
             },
             body: JSON.stringify({ sdp }),
             signal
+        }
+    );
+}
+
+export function delegateLiveRequest(
+    payload: LiveDelegationRequest,
+    signal?: AbortSignal
+): Promise<LiveDelegationResponse> {
+
+    return apiRequest<LiveDelegationResponse>(
+        "/voice/live/delegate",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload),
+            signal
+        }
+    );
+}
+
+
+export function archiveLiveSession(
+    payload: LiveArchiveRequest
+): Promise<LiveArchiveResponse> {
+
+    return apiRequest<LiveArchiveResponse>(
+        "/voice/live/archive",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
         }
     );
 }

@@ -5,7 +5,8 @@ from openai import AsyncOpenAI
 from openai.types.responses import ResponseInputParam
 
 from app.config import settings
-from app.agent.prompts import JARVIS_SYSTEM_PROMPT
+from app.agent.prompts import JARVIS_SYSTEM_PROMPT, LIVE_BACKEND_PROMPT
+
 
 class ChatTurn(TypedDict):
     role: Literal["user", "assistant"]
@@ -14,7 +15,8 @@ class ChatTurn(TypedDict):
 async def generate_response(
         message: str,
         history: list[ChatTurn] | None = None,
-        knowledge_context: str = ""
+        knowledge_context: str = "",
+        voice_mode: bool = False
 ) -> str:
 
     if not settings.openai_api_key:
@@ -50,7 +52,7 @@ async def generate_response(
         
         response = await client.responses.create(
             model=settings.openai_model,
-            instructions=JARVIS_SYSTEM_PROMPT,
+            instructions= (JARVIS_SYSTEM_PROMPT + (LIVE_BACKEND_PROMPT if voice_mode else "")),
             input=input_messages,
             max_output_tokens=1000,
             store=False

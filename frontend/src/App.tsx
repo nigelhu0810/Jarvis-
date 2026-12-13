@@ -66,16 +66,32 @@ function App() {
         title.trim() || "New conversation"
     );
 }
-  if (showLiveVoice) {
-    return (
-      <main className="live-screen">
+if (showLiveVoice && activeConversation) {
 
-        <LiveVoicePanel
-          onClose={() => setShowLiveVoice(false)}
-        />
-      </main>
+    return (
+
+        <main className="live-screen">
+
+            <LiveVoicePanel
+
+                conversationId={
+                    activeConversation.id
+                }
+
+                onClose={() => {
+
+                    setShowLiveVoice(false);
+
+                    void selectConversation(
+                        activeConversation.id
+                    );
+                }}
+
+            />
+
+        </main>
     );
-  }
+}
   if (showMemories) {
     return (
         <main className="memory-screen">
@@ -113,7 +129,7 @@ function App() {
 
           <button
             className="memory-nav-button"
-            disabled={busy !== null || voiceBusy}
+            disabled={busy !== null || voiceBusy || !activeConversation}
             onClick={() => setShowLiveVoice(true)}
           >
             Live Voice

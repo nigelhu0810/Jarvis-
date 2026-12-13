@@ -5,12 +5,16 @@ import {
 } from "react";
 
 import {
-    createLiveSession
+    createLiveSession,
+    delegateLiveRequest,
+    archiveLiveSession
 } from "../services/api";
 
 import type {
     LiveVoiceStatus,
-    LiveServerEvent
+    LiveServerEvent,
+    TranscriptFragment,
+    LiveArchiveRequest
 } from "../types/live";
 
 
@@ -27,6 +31,21 @@ interface LiveConnection {
     audio: HTMLAudioElement | null;
 
     timeout: ReturnType<typeof setTimeout> | null;
+
+    conversationId: number;
+
+    sessionId: string | null;
+
+    fragments: TranscriptFragment[];
+
+    seenEventIds: Set<string>;
+
+    delegationController: AbortController | null;
+
+    closing: boolean;
+
+    learn: boolean;
+
 }
 
 function waitForIceGathering(
@@ -96,13 +115,17 @@ function disposeConnection(
 
     connection.peer.close();
 
+    connection.delegationController?.abort();
+
     if (connection.audio) {
         connection.audio.pause();
         connection.audio.srcObject = null;
     }
 }
 
-export function useLiveVoice() {
+export function useLiveVoice(
+    conversationId: number
+) {
 
     const [status, setStatus] =
         useState<LiveVoiceStatus>("idle");
@@ -121,31 +144,361 @@ export function useLiveVoice() {
 
     const audioRef =
         useRef<HTMLAudioElement | null>(null);
+    
+    const [userTranscript, setUserTranscript] =
+        useState("");
+
+    const [assistantTranscript, setAssistantTranscript] =
+        useState("");
+
+    const [reasoning, setReasoning] =
+        useState(false);
+
+    const [saving, setSaving] =
+        useState(false);
+
+    const [pendingArchive, setPendingArchive] =
+        useState<LiveArchiveRequest | null>(null);
 
 
     function finishConnection(
-        connection: LiveConnection
+    connection: LiveConnection,
+    closureConfirmed: boolean = false,
+    normalClose: boolean = false
+) {
+
+    if (
+        connectionRef.current !== connection
+    ) {
+        return;
+    }
+
+    connectionRef.current = null;
+
+    connection.delegationController?.abort();
+
+    disposeConnection(connection);
+
+    setStatus("idle");
+    setSessionId(null);
+    setReasoning(false);
+
+    if (
+        connection.sessionId
+        && connection.fragments.length > 0
+    ) {
+
+        const payload: LiveArchiveRequest = {
+
+            conversation_id:
+                connection.conversationId,
+
+            session_id:
+                connection.sessionId,
+
+            fragments:
+                [...connection.fragments],
+
+            closure_confirmed:
+                closureConfirmed,
+
+            learn:
+                connection.learn
+                && normalClose
+        };
+
+        setPendingArchive(payload);
+
+        if (closureConfirmed) {
+
+            void saveArchive(payload);
+
+        } else {
+
+            setNotice(
+                "Connection ended without confirmation. "
+                + "You can save the partial transcript."
+            );
+        }
+    }
+    }
+
+    function collectTranscript(
+    connection: LiveConnection,
+    event: LiveServerEvent
     ) {
 
         if (
-            connectionRef.current !== connection
+            typeof event.event_id !== "string"
+            || typeof event.delta !== "string"
+            || typeof event.start_ms !== "number"
+            || typeof event.end_ms !== "number"
         ) {
             return;
         }
 
-        connectionRef.current = null;
+        if (
+            connection.seenEventIds.has(event.event_id)
+        ) {
+            return;
+        }
 
-        disposeConnection(connection);
+        connection.seenEventIds.add(event.event_id);
 
-        setStatus("idle");
-        setSessionId(null);
+        const role =
+            event.type === "session.input_transcript.delta"
+                ? "user"
+                : "assistant";
+
+        const fragment: TranscriptFragment = {
+            event_id: event.event_id,
+            role,
+            delta: event.delta,
+            start_ms: event.start_ms,
+            end_ms: event.end_ms
+        };
+
+        connection.fragments.push(fragment);
+
+        if (role === "user") {
+
+            setUserTranscript(
+                previous => previous + fragment.delta
+            );
+
+        } else {
+
+            setAssistantTranscript(
+                previous => previous + fragment.delta
+            );
+        }
+
+    // Bound the in-memory transcript buffer.
+    // End the session before exceeding the archive limit.
+
+        if (
+            connection.fragments.length >= 4500
+            && !connection.closing
+        ) {
+
+            setNotice(
+                "Transcript limit reached. End the session to save it."
+        );
+        }
+    }
+    
+    async function handleDelegation(
+    connection: LiveConnection,
+    event: LiveServerEvent
+    ) {
+
+        const delegation = event.delegation;
+
+        if (
+            !delegation
+            || delegation.target !== "client"
+            || typeof event.offset_ms !== "number"
+            || connection.closing
+        ) {
+         return;
+        }
+
+        const offset = event.offset_ms;
+
+        // Supersede any previous reasoning request.
+
+        connection.delegationController?.abort();
+
+        const controller = new AbortController();
+
+        connection.delegationController = controller;
+
+        setReasoning(true);
+
+        function isCurrent() {
+
+            return (
+                connectionRef.current === connection
+                && connection.delegationController === controller
+                && !controller.signal.aborted
+                && !connection.closing
+            );
+        }
+
+        function sendResult(content: string) {
+
+            if (
+                !isCurrent()
+                || connection.events?.readyState !== "open"
+            ) {
+                return;
+            }
+
+            connection.events.send(
+                JSON.stringify({
+                    type: "session.commentary.append",
+                    event_id: crypto.randomUUID(),
+                    delegation_id: delegation!.id,
+                    content
+                })
+            );
+        }
+
+        try {
+
+        // Give delayed transcript fragments a short window of opportunity to arrive.
+
+            await new Promise<void>(
+                resolve => setTimeout(resolve, 750)
+            );
+
+            if (!isCurrent()) return;
+
+            const fragments = connection.fragments
+                .filter(
+                    fragment =>
+                        fragment.start_ms <= offset + 750
+            )
+            .slice(-400);
+
+            const result = await delegateLiveRequest(
+                {
+                    conversation_id: connection.conversationId,
+                    delegation_id: delegation.id,
+                    offset_ms: offset,
+                    fragments
+                },
+                controller.signal
+            );
+
+            if (!isCurrent()) return;
+
+            if (result.delegation_id !== delegation.id) {
+
+                throw new Error(
+                    "Delegation ID mismatch."
+                );
+            }   
+
+            sendResult(result.reply);
+
+        } catch (err) {
+
+            if (!isCurrent()) return;
+
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Backend reasoning failed."
+            );
+
+            try {
+
+                sendResult(
+                    "The backend could not complete the request. "
+                    + "Please explain that to the user."
+                );
+
+            } catch {
+            // The data channel may have closed.
+            }
+
+        } finally {
+
+            if (
+                connectionRef.current === connection
+                && connection.delegationController === controller
+            ) {
+
+                connection.delegationController = null;
+
+                setReasoning(false);
+            }
+        }
     }
 
+    async function saveArchive(
+    payload: LiveArchiveRequest
+) {
 
-    async function startSession() {
+    setSaving(true);
+    setError(null);
 
-        if (connectionRef.current) return;
+    try {
 
+        const result = await archiveLiveSession(
+            payload
+        );
+
+        if (!result.saved) {
+
+            throw new Error(
+                "Transcript was not saved."
+            );
+        }
+
+        setPendingArchive(null);
+
+        setNotice(
+            `Saved ${result.message_count} conversation messages.`
+            + (
+                result.learned !== null
+                    ? ` Learned or updated ${result.learned} memories.`
+                    : ""
+            )
+        );
+
+    } catch (err) {
+
+        setError(
+            err instanceof Error
+                ? err.message
+                : "Could not save the live transcript."
+        );
+
+    } finally {
+
+        setSaving(false);
+    }
+}
+
+
+function retryArchive() {
+
+    if (pendingArchive && !saving) {
+
+        void saveArchive(pendingArchive);
+    }
+}
+
+
+function discardArchive() {
+
+    if (
+        saving
+        || !window.confirm(
+            "Discard this unsaved live transcript?"
+        )
+    ) {
+        return;
+    }
+
+    setPendingArchive(null);
+
+    setNotice(
+        "Unsaved transcript discarded."
+    );
+}
+    async function startSession(learn: boolean = false) {
+
+        if (connectionRef.current
+            || pendingArchive
+            || saving
+        ) return;
+
+        setUserTranscript("");
+        setAssistantTranscript("");
+        setReasoning(false);
         setError(null);
         setNotice(null);
         setStatus("connecting");
@@ -156,7 +509,14 @@ export function useLiveVoice() {
             microphone: null,
             events: null,
             audio: audioRef.current,
-            timeout: null
+            timeout: null,
+            conversationId,
+            sessionId: null,
+            fragments: [],
+            seenEventIds: new Set<string>(),
+            delegationController: null,
+            closing: false,
+            learn
         };
 
         connectionRef.current = connection;
@@ -260,7 +620,24 @@ export function useLiveVoice() {
 
                     return;
                 }
+                if (
+                    event.type === "session.input_transcript.delta"
+                    || event.type === "session.output_transcript.delta"
+                ) {
 
+                collectTranscript(connection, event);
+
+                    return;
+                }
+
+
+                if (
+                    event.type === "session.delegation.created"
+                ) {
+                    void handleDelegation(connection, event);
+
+                    return;
+                }
                 console.debug(
                     "Live event:",
                     event.type
@@ -287,7 +664,11 @@ export function useLiveVoice() {
                         "Live session ended successfully."
                     );
 
-                    finishConnection(connection);
+                    finishConnection(
+                        connection,
+                        true,
+                        event.reason === "close_requested"
+                    );
 
                 } else if (
                     event.type === "error"
@@ -382,7 +763,8 @@ export function useLiveVoice() {
             ) {
                 return;
             }
-
+            
+            connection.sessionId = result.session_id;
             setSessionId(result.session_id);
 
 
@@ -458,6 +840,10 @@ export function useLiveVoice() {
 
         setStatus("closing");
 
+        connection.closing = true;
+        connection.delegationController?.abort();
+        setReasoning(false);
+
         // Mute microphone while finalizing.
         connection.microphone?.getAudioTracks().forEach(
             track => {
@@ -526,7 +912,18 @@ export function useLiveVoice() {
         notice,
         sessionId,
         audioRef,
+
+        userTranscript,
+        assistantTranscript,
+
+        reasoning,
+        saving,
+        pendingArchive,
+
         startSession,
-        endSession
+        endSession,
+
+        retryArchive,
+        discardArchive
     };
 }
